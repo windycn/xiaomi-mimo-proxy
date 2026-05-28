@@ -6,14 +6,6 @@
 
 [English README](./README.en.md) | [中文详细手册](./USAGE.zh-CN.md)
 
-## 关键词
-
-`小米 MiMo`、`xiaomi-mimo`、`Claude Code`、`Anthropic 代理`、`Anthropic 兼容接口`、`reasoning_content`、`400 Param Incorrect`、`AI Coding`、`Token Plan`、`1M 上下文`
-
-建议 GitHub Topics：
-
-`xiaomi-mimo`, `mimo`, `claude-code`, `anthropic-api`, `anthropic-proxy`, `anthropic-compatible`, `ai-coding`, `coding-agent`, `reasoning-content`, `token-plan`
-
 ## 为什么需要它
 
 小米 MiMo 推理模型在工具调用场景中，要求后续请求把之前 assistant 响应里的 `thinking` / `reasoning_content` 一起回传。有些编程客户端会保留 `tool_use` 历史，但不会保留对应的推理内容块，于是小米接口会返回：

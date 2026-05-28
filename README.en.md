@@ -6,14 +6,6 @@ Local Anthropic-compatible proxy for Xiaomi MiMo. It fixes common Claude Code / 
 
 [中文 README](./README.md) | [中文详细手册](./USAGE.zh-CN.md)
 
-## Keywords
-
-`xiaomi-mimo`, `mimo`, `claude-code`, `anthropic-proxy`, `anthropic-compatible`, `reasoning-content`, `400-param-incorrect`, `coding-agent`, `ai-coding`, `token-plan`, `1m-context`
-
-Suggested GitHub topics:
-
-`xiaomi-mimo`, `mimo`, `claude-code`, `anthropic-api`, `anthropic-proxy`, `anthropic-compatible`, `ai-coding`, `coding-agent`, `reasoning-content`, `token-plan`
-
 ## Why This Exists
 
 Some MiMo reasoning models require previous assistant `thinking` / `reasoning_content` blocks to be passed back when tool-use history is sent again. Several coding agents keep `tool_use` history but omit the corresponding reasoning blocks. Xiaomi MiMo then returns:
