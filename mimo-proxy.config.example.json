@@ -4,5 +4,7 @@
   "upstream": "https://token-plan-cn.xiaomimimo.com/anthropic",
   "apiKey": "",
   "cacheTtlSeconds": 7200,
-  "cacheMax": 2000
+  "cacheMax": 2000,
+  "upstreamRetries": 2,
+  "upstreamRetryDelayMs": 800
 }

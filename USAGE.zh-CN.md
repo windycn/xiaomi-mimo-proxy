@@ -239,7 +239,9 @@ api-key: YOUR_MIMO_API_KEY
   "upstream": "https://token-plan-cn.xiaomimimo.com/anthropic",
   "apiKey": "",
   "cacheTtlSeconds": 7200,
-  "cacheMax": 2000
+  "cacheMax": 2000,
+  "upstreamRetries": 2,
+  "upstreamRetryDelayMs": 800
 }
 ```
 
@@ -253,6 +255,8 @@ api-key: YOUR_MIMO_API_KEY
 | `apiKey` | 可选。写空时使用 Claude Code 传来的 key |
 | `cacheTtlSeconds` | thinking 缓存保留秒数 |
 | `cacheMax` | 最大缓存条目数 |
+| `upstreamRetries` | 上游瞬时错误自动重试次数 |
+| `upstreamRetryDelayMs` | 首次重试等待毫秒数，后续按次数线性增加 |
 
 ## 常见问题
 
@@ -277,6 +281,12 @@ https://token-plan-cn.xiaomimimo.com/anthropic
 ```
 
 再重启 Claude Code。Claude Code 会缓存当前会话里的模型选择，尤其是之前选过 `mimo-v2.5-pro[1m][1m]` 时，重启比单纯 `/model` 更稳。
+
+### 出现 502 Bad Gateway 或日志里有 terminated
+
+这通常是小米 Token Plan 上游连接中途断开或网关短暂抖动。`v0.1.1` 起代理会对 `terminated`、502、503、504 等瞬时错误自动短重试。
+
+如果仍然频繁出现，可以把 `mimo-proxy.config.json` 里的 `upstreamRetries` 调大，例如 `3` 或 `4`，然后重启代理。
 
 ### 端口 8899 被占用
 

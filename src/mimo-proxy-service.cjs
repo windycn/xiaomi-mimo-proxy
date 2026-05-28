@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 const DEFAULT_CONFIG = {
   host: "127.0.0.1",
@@ -17,6 +17,8 @@ const DEFAULT_CONFIG = {
   apiKey: "",
   cacheTtlSeconds: 7200,
   cacheMax: 2000,
+  upstreamRetries: 2,
+  upstreamRetryDelayMs: 800,
 };
 
 const cliOptions = parseArgs(process.argv.slice(2));
@@ -39,6 +41,8 @@ const UPSTREAM_BASE = normalizeUpstream(settings.upstream);
 const API_KEY = settings.apiKey || "";
 const CACHE_TTL_MS = Number(settings.cacheTtlSeconds) * 1000;
 const CACHE_MAX = Number(settings.cacheMax);
+const UPSTREAM_RETRIES = Number(settings.upstreamRetries);
+const UPSTREAM_RETRY_DELAY_MS = Number(settings.upstreamRetryDelayMs);
 
 const reasoningCache = new Map();
 const toolUseIndex = new Map();
@@ -111,6 +115,10 @@ function parseArgs(argv) {
       options.cacheTtlSeconds = value;
     } else if (name === "cache-max") {
       options.cacheMax = value;
+    } else if (name === "upstream-retries") {
+      options.upstreamRetries = value;
+    } else if (name === "upstream-retry-delay-ms") {
+      options.upstreamRetryDelayMs = value;
     } else if (["host", "port", "upstream", "config"].includes(name)) {
       options[name] = value;
     } else {
@@ -135,6 +143,8 @@ Options:
   --config <file>                JSON config path
   --cache-ttl-seconds <seconds>  Thinking cache TTL, default 7200
   --cache-max <count>            Max cache entries, default 2000
+  --upstream-retries <count>      Retry transient upstream failures, default 2
+  --upstream-retry-delay-ms <ms>  Initial retry delay, default 800
   --self-test                    Run local transform tests and exit
   --version                      Print version
   --help                         Print this help
@@ -179,6 +189,12 @@ function resolveSettings(defaults, config, env, cli) {
     cacheTtlSeconds:
       env.MIMO_PROXY_CACHE_TTL_SECONDS || config.cacheTtlSeconds || defaults.cacheTtlSeconds,
     cacheMax: env.MIMO_PROXY_CACHE_MAX || config.cacheMax || defaults.cacheMax,
+    upstreamRetries:
+      env.MIMO_PROXY_UPSTREAM_RETRIES || config.upstreamRetries || defaults.upstreamRetries,
+    upstreamRetryDelayMs:
+      env.MIMO_PROXY_UPSTREAM_RETRY_DELAY_MS
+      || config.upstreamRetryDelayMs
+      || defaults.upstreamRetryDelayMs,
   };
 
   if (cli.host) merged.host = cli.host;
@@ -187,6 +203,8 @@ function resolveSettings(defaults, config, env, cli) {
   if (cli.apiKey) merged.apiKey = cli.apiKey;
   if (cli.cacheTtlSeconds) merged.cacheTtlSeconds = cli.cacheTtlSeconds;
   if (cli.cacheMax) merged.cacheMax = cli.cacheMax;
+  if (cli.upstreamRetries) merged.upstreamRetries = cli.upstreamRetries;
+  if (cli.upstreamRetryDelayMs) merged.upstreamRetryDelayMs = cli.upstreamRetryDelayMs;
 
   return merged;
 }
@@ -654,6 +672,73 @@ function responseHeaders(upstreamResp) {
   return headers;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function shouldRetryStatus(statusCode) {
+  return [408, 425, 429, 500, 502, 503, 504, 529].includes(Number(statusCode));
+}
+
+function isTransientUpstreamError(error) {
+  const message = `${error && error.name ? error.name : ""} ${error && error.message ? error.message : ""}`;
+  return /terminated|fetch failed|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EPIPE|socket|network|aborted/i.test(message);
+}
+
+async function fetchUpstream(req, bodyToSend) {
+  return fetch(upstreamUrl(req), {
+    method: req.method,
+    headers: upstreamHeaders(req),
+    body: ["GET", "HEAD"].includes(req.method) ? undefined : bodyToSend,
+  });
+}
+
+async function readUpstreamBody(upstreamResp, req, clientModel) {
+  const contentType = upstreamResp.headers.get("content-type") || "";
+  if (isMessagesPath(req) && contentType.includes("text/event-stream")) {
+    return {
+      bytes: await bufferSseAndCache(upstreamResp, clientModel),
+      contentType,
+    };
+  }
+  return {
+    bytes: Buffer.from(await upstreamResp.arrayBuffer()),
+    contentType,
+  };
+}
+
+async function fetchBufferedUpstreamWithRetries(req, bodyToSend, clientModel) {
+  const maxRetries = Number.isFinite(UPSTREAM_RETRIES) && UPSTREAM_RETRIES > 0
+    ? Math.floor(UPSTREAM_RETRIES)
+    : 0;
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const upstreamResp = await fetchUpstream(req, bodyToSend);
+      const body = await readUpstreamBody(upstreamResp, req, clientModel);
+      if (attempt < maxRetries && shouldRetryStatus(upstreamResp.status)) {
+        log(
+          `upstream ${upstreamResp.status} for ${req.method} ${req.url}; retry ${attempt + 1}/${maxRetries}`,
+        );
+        await sleep(UPSTREAM_RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+      return { upstreamResp, ...body };
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxRetries && isTransientUpstreamError(error)) {
+        log(`upstream error "${error.message}" for ${req.method} ${req.url}; retry ${attempt + 1}/${maxRetries}`);
+        await sleep(UPSTREAM_RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw lastError || new Error("Proxy upstream retry exhausted");
+}
+
 function cleanStreamBlock(block) {
   if (!block) {
     return block;
@@ -729,50 +814,47 @@ function rewriteSsePayloadForClient(payloadText, clientModel) {
   return payloadText;
 }
 
-async function pipeSseAndCache(upstreamResp, res, clientModel) {
-  res.writeHead(upstreamResp.status, {
-    ...responseHeaders(upstreamResp),
-    "content-type": upstreamResp.headers.get("content-type") || "text/event-stream",
-    "cache-control": "no-cache",
-  });
+function parseSseEvent(lines) {
+  let eventName = "";
+  const dataLines = [];
+  const otherLines = [];
+  for (const rawLine of lines) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line.startsWith("event:")) {
+      eventName = line.slice(6).trim();
+    } else if (line.startsWith("data:")) {
+      dataLines.push(line.slice(5).trimStart());
+    } else {
+      otherLines.push(line);
+    }
+  }
+  return { eventName, data: dataLines.join("\n"), otherLines };
+}
 
+function formatSseEvent(lines, clientModel, blocks) {
+  const parsed = parseSseEvent(lines);
+  const data = rewriteSsePayloadForClient(parsed.data, clientModel);
+  const output = [];
+  if (parsed.eventName) {
+    output.push(`event: ${parsed.eventName}\n`);
+  }
+  for (const line of parsed.otherLines) {
+    output.push(`${line}\n`);
+  }
+  for (const line of data.split("\n")) {
+    output.push(`data: ${line}\n`);
+  }
+  output.push("\n");
+  applyAnthropicSseEvent(blocks, parsed.eventName, parsed.data);
+  return output.join("");
+}
+
+async function bufferSseAndCache(upstreamResp, clientModel) {
   const decoder = new TextDecoder();
   const blocks = [];
+  const output = [];
   let lineBuffer = "";
   let eventLines = [];
-
-  function parseEvent(lines) {
-    let eventName = "";
-    const dataLines = [];
-    const otherLines = [];
-    for (const rawLine of lines) {
-      const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-      if (line.startsWith("event:")) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith("data:")) {
-        dataLines.push(line.slice(5).trimStart());
-      } else {
-        otherLines.push(line);
-      }
-    }
-    return { eventName, data: dataLines.join("\n"), otherLines };
-  }
-
-  function writeEvent(lines) {
-    const parsed = parseEvent(lines);
-    const data = rewriteSsePayloadForClient(parsed.data, clientModel);
-    if (parsed.eventName) {
-      res.write(`event: ${parsed.eventName}\n`);
-    }
-    for (const line of parsed.otherLines) {
-      res.write(`${line}\n`);
-    }
-    for (const line of data.split("\n")) {
-      res.write(`data: ${line}\n`);
-    }
-    res.write("\n");
-    applyAnthropicSseEvent(blocks, parsed.eventName, parsed.data);
-  }
 
   for await (const chunk of upstreamResp.body) {
     const buffer = Buffer.from(chunk);
@@ -782,7 +864,7 @@ async function pipeSseAndCache(upstreamResp, res, clientModel) {
       const line = lineBuffer.slice(0, newlineIndex);
       lineBuffer = lineBuffer.slice(newlineIndex + 1);
       if (line === "" || line === "\r") {
-        writeEvent(eventLines);
+        output.push(formatSseEvent(eventLines, clientModel, blocks));
         eventLines = [];
       } else {
         eventLines.push(line);
@@ -794,14 +876,14 @@ async function pipeSseAndCache(upstreamResp, res, clientModel) {
     eventLines.push(lineBuffer);
   }
   if (eventLines.length > 0) {
-    writeEvent(eventLines);
+    output.push(formatSseEvent(eventLines, clientModel, blocks));
   }
 
   cacheThinkingFromMessage({
     role: "assistant",
     content: blocks.filter(Boolean).map(cleanStreamBlock),
   });
-  res.end();
+  return Buffer.from(output.join(""));
 }
 
 async function proxyRequest(req, res) {
@@ -856,25 +938,16 @@ async function proxyRequest(req, res) {
     bodyToSend = Buffer.from(JSON.stringify(body));
   }
 
-  let upstreamResp;
+  let upstreamResult;
   try {
-    upstreamResp = await fetch(upstreamUrl(req), {
-      method: req.method,
-      headers: upstreamHeaders(req),
-      body: ["GET", "HEAD"].includes(req.method) ? undefined : bodyToSend,
-    });
+    upstreamResult = await fetchBufferedUpstreamWithRetries(req, bodyToSend, clientModel);
   } catch (error) {
+    log(`upstream failed ${req.method} ${req.url}: ${error.message}`);
     jsonResponse(res, 502, { error: { message: `Proxy upstream error: ${error.message}` } });
     return;
   }
 
-  const contentType = upstreamResp.headers.get("content-type") || "";
-  if (isMessagesPath(req) && contentType.includes("text/event-stream")) {
-    await pipeSseAndCache(upstreamResp, res, clientModel);
-    return;
-  }
-
-  const bytes = Buffer.from(await upstreamResp.arrayBuffer());
+  const { upstreamResp, bytes, contentType } = upstreamResult;
   if (isMessagesPath(req) && upstreamResp.ok && contentType.includes("application/json")) {
     try {
       const data = JSON.parse(bytes.toString("utf8"));
@@ -890,7 +963,12 @@ async function proxyRequest(req, res) {
       // Keep the upstream response unchanged if it is not valid JSON.
     }
   }
-  res.writeHead(upstreamResp.status, responseHeaders(upstreamResp));
+  const headers = responseHeaders(upstreamResp);
+  if (contentType.includes("text/event-stream")) {
+    headers["content-type"] = contentType || "text/event-stream";
+    headers["cache-control"] ||= "no-cache";
+  }
+  res.writeHead(upstreamResp.status, headers);
   res.end(bytes);
 }
 
@@ -963,6 +1041,10 @@ async function runSelfTest() {
     model: "mimo-v2.5-pro",
     messages: [{ role: "user", content: "你好" }],
   }) > 1, true);
+  assert.equal(shouldRetryStatus(502), true);
+  assert.equal(shouldRetryStatus(400), false);
+  assert.equal(isTransientUpstreamError(new Error("terminated")), true);
+  assert.equal(isTransientUpstreamError(new Error("Bad Request")), false);
   const fakeStartedResponse = {
     destroyed: false,
     writableEnded: false,
@@ -1000,9 +1082,22 @@ function startServer() {
     }
   });
 
-  process.on("SIGINT", () => {
-    log("stopping");
+  const shutdown = (signal) => {
+    log(`stopping (${signal})`);
     server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("uncaughtException", (error) => {
+    log(`uncaught exception: ${error.stack || error.message}`);
+    process.exit(1);
+  });
+  process.on("unhandledRejection", (reason) => {
+    const message = reason && reason.stack ? reason.stack : String(reason);
+    log(`unhandled rejection: ${message}`);
+    process.exit(1);
   });
 }
 

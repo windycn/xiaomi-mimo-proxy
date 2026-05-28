@@ -1,6 +1,6 @@
 {
   "name": "xiaomi-mimo-proxy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Local Anthropic-compatible Xiaomi MiMo proxy for Claude Code and coding agents.",
   "license": "MIT",

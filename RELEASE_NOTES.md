@@ -1,14 +1,13 @@
-# Xiaomi MiMo Proxy v0.1.0
+# Xiaomi MiMo Proxy v0.1.1
 
-首个公开版本，面向 Claude Code 和 Anthropic 兼容 AI 编程客户端。
+稳定性修复版本，面向 Claude Code 和 Anthropic 兼容 AI 编程客户端。
 
 ## 更新点
 
-- 修复小米 MiMo 因缺少 `reasoning_content` / thinking block 回传导致的 `400 Param Incorrect`。
-- 兼容 Claude Code 需要的模型列表、模型详情和 `count_tokens` 接口。
-- 支持 `mimo-v2.5-pro[1m]` 与重复 `[1m]` 后缀归一化。
-- 默认使用小米 Token Plan 上游地址。
-- 提供 macOS Apple Silicon、macOS Intel、Windows x64 一键启动包。
+- 上游连接中途 `terminated`、502/503/504 等瞬时错误会自动重试。
+- SSE 流式响应先由代理完整读取和缓存，再返回给客户端，避免 headers 已发出后无法重试。
+- 增加 `SIGTERM`、未捕获异常和未处理 Promise rejection 的日志。
+- 保留 `reasoning_content` 修复、`count_tokens` 兼容和 `[1m]` 后缀归一化。
 
 ## 注意
 

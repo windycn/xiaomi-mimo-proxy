@@ -172,7 +172,9 @@ http://127.0.0.1:8899/health
   "upstream": "https://token-plan-cn.xiaomimimo.com/anthropic",
   "apiKey": "",
   "cacheTtlSeconds": 7200,
-  "cacheMax": 2000
+  "cacheMax": 2000,
+  "upstreamRetries": 2,
+  "upstreamRetryDelayMs": 800
 }
 ```
 
@@ -209,6 +211,12 @@ http://127.0.0.1:8899/anthropic
 ### 提示 `selected model may not exist`
 
 Claude Code 可能会先调 `/v1/messages/count_tokens`。本代理已经本地兼容这个接口。如果仍然看到错误，重启代理和 Claude Code，然后看代理窗口日志。
+
+### `502 Bad Gateway` 或日志里出现 `terminated`
+
+这通常是小米 Token Plan 上游连接中途断开或网关短暂抖动。`v0.1.1` 起代理会对 `terminated`、502、503、504 等瞬时错误自动短重试。
+
+如果仍然频繁出现，可以把 `mimo-proxy.config.json` 里的 `upstreamRetries` 调大，例如 `3` 或 `4`，然后重启代理。
 
 ### 图片 / 多模态报错
 

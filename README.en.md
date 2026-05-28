@@ -172,7 +172,9 @@ If the client sends Anthropic-style tool-use history, the reasoning-content fix 
   "upstream": "https://token-plan-cn.xiaomimimo.com/anthropic",
   "apiKey": "",
   "cacheTtlSeconds": 7200,
-  "cacheMax": 2000
+  "cacheMax": 2000,
+  "upstreamRetries": 2,
+  "upstreamRetryDelayMs": 800
 }
 ```
 
@@ -233,6 +235,12 @@ For very old sessions, the proxy may not have cached reasoning blocks that were 
 ### `selected model may not exist`
 
 Claude Code may call `/v1/messages/count_tokens` before sending the actual message. This proxy handles that locally. If you still see the error, restart the proxy and Claude Code, then check the proxy log.
+
+### `502 Bad Gateway` or `terminated` in proxy logs
+
+This is usually a transient Xiaomi Token Plan upstream disconnect or gateway hiccup. Since `v0.1.1`, the proxy retries `terminated`, 502, 503, 504, and similar transient failures automatically.
+
+If it still happens often, increase `upstreamRetries` in `mimo-proxy.config.json`, for example to `3` or `4`, then restart the proxy.
 
 ### Image / multimodal errors
 
