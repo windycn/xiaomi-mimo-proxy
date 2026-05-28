@@ -1,22 +1,22 @@
 # Xiaomi MiMo Proxy
 
-Local Anthropic-compatible proxy for Xiaomi MiMo. It fixes common Claude Code / coding-agent failures such as `400 Param Incorrect` caused by missing `reasoning_content`, provides Claude Code compatibility endpoints, and ships as one-click macOS / Windows builds.
+面向小米 MiMo Anthropic 兼容接口的本地代理服务。它可以修复 Claude Code / AI 编程客户端中常见的 `400 Param Incorrect`、`reasoning_content` 回传缺失、Claude Code 模型信息接口不兼容、`count_tokens` 缺失、1M 上下文模型别名等问题，并提供 macOS / Windows 一键启动包。
 
-> Claude Code-first, but not Claude Code-only. Any client that can talk to a custom Anthropic-compatible endpoint can use this proxy. Tools such as Trae, Cursor, Continue, Cline, and similar coding agents may work when configured in Anthropic / Custom Anthropic mode. OpenAI-compatible mode, such as `/v1/chat/completions` or `/v1/responses`, is not supported by this proxy yet.
+> 这个项目优先适配 Claude Code，但不是只能给 Claude Code 用。只要客户端支持自定义 Anthropic 兼容接口，就可以接入本代理。Trae、Cursor、Continue、Cline 等工具如果能配置 Anthropic / Custom Anthropic Provider，理论上可以使用；如果只能配置 OpenAI-compatible 的 `/v1/chat/completions` 或 `/v1/responses`，当前版本还不支持。
 
-[中文 README](./README.zh-CN.md) | [中文详细手册](./USAGE.zh-CN.md)
+[English README](./README.en.md) | [中文详细手册](./USAGE.zh-CN.md)
 
-## Keywords
+## 关键词
 
-`xiaomi-mimo`, `mimo`, `claude-code`, `anthropic-proxy`, `anthropic-compatible`, `reasoning-content`, `400-param-incorrect`, `coding-agent`, `ai-coding`, `token-plan`, `1m-context`
+`小米 MiMo`、`xiaomi-mimo`、`Claude Code`、`Anthropic 代理`、`Anthropic 兼容接口`、`reasoning_content`、`400 Param Incorrect`、`AI Coding`、`Token Plan`、`1M 上下文`
 
-Suggested GitHub topics:
+建议 GitHub Topics：
 
 `xiaomi-mimo`, `mimo`, `claude-code`, `anthropic-api`, `anthropic-proxy`, `anthropic-compatible`, `ai-coding`, `coding-agent`, `reasoning-content`, `token-plan`
 
-## Why This Exists
+## 为什么需要它
 
-Some MiMo reasoning models require previous assistant `thinking` / `reasoning_content` blocks to be passed back when tool-use history is sent again. Several coding agents keep `tool_use` history but omit the corresponding reasoning blocks. Xiaomi MiMo then returns:
+小米 MiMo 推理模型在工具调用场景中，要求后续请求把之前 assistant 响应里的 `thinking` / `reasoning_content` 一起回传。有些编程客户端会保留 `tool_use` 历史，但不会保留对应的推理内容块，于是小米接口会返回：
 
 ```json
 {
@@ -27,89 +27,89 @@ Some MiMo reasoning models require previous assistant `thinking` / `reasoning_co
 }
 ```
 
-This proxy sits between your local coding agent and Xiaomi MiMo:
+本代理作为本地中间层：
 
 ```text
-Claude Code / Anthropic-compatible agent -> local MiMo Proxy -> Xiaomi MiMo API
+Claude Code / Anthropic 兼容客户端 -> 本地 MiMo Proxy -> 小米 MiMo API
 ```
 
-It caches MiMo thinking blocks from responses and restores them into later requests when possible. If the cache cannot match an old tool call, it degrades stale `tool_use` / `tool_result` blocks to plain text to reduce hard failures.
+它会缓存 MiMo 响应里的 thinking 内容块，并在后续请求里尽量自动补回。如果旧工具调用无法命中缓存，则会把陈旧的 `tool_use` / `tool_result` 降级成普通文本，尽量避免直接 400。
 
-## Features
+## 功能
 
-- Fixes missing `reasoning_content` / thinking-block replay issues.
-- Converts `Authorization: Bearer ...` to Xiaomi's `api-key` header.
-- Supports Token Plan endpoint by default.
-- Provides local Claude Code compatibility for `/v1/models`, `/v1/models/{id}`, and `/v1/messages/count_tokens`.
-- Normalizes Claude Code 1M aliases such as `mimo-v2.5-pro[1m]` and repeated suffixes like `mimo-v2.5-pro[1m][1m]` before forwarding upstream.
-- Runs as a single executable on macOS and Windows.
-- Has no runtime npm dependencies when using the packaged release.
+- 修复缺失 `reasoning_content` / thinking block 回传导致的请求错误。
+- 自动把 `Authorization: Bearer ...` 转成小米接口需要的 `api-key`。
+- 默认使用 Token Plan 上游地址。
+- 本地兼容 Claude Code 会调用的 `/v1/models`、`/v1/models/{id}`、`/v1/messages/count_tokens`。
+- 支持 Claude Code 的 1M 模型别名，例如 `mimo-v2.5-pro[1m]`，也能处理重复后缀 `mimo-v2.5-pro[1m][1m]`。
+- macOS / Windows 单文件可执行，一键启动。
+- 使用打包产物时不需要安装 npm 运行时依赖。
 
-## Official References
+## 官方链接
 
-- Xiaomi MiMo docs: [https://platform.xiaomimimo.com/docs](https://platform.xiaomimimo.com/docs)
-- Passing back `reasoning_content`: [https://platform.xiaomimimo.com/docs/zh-CN/usage-guide/passing-back-reasoning_content](https://platform.xiaomimimo.com/docs/zh-CN/usage-guide/passing-back-reasoning_content)
-- Claude Code integration: [https://platform.xiaomimimo.com/docs/zh-CN/development-tools/claude-code](https://platform.xiaomimimo.com/docs/zh-CN/development-tools/claude-code)
-- Token Plan: [https://platform.xiaomimimo.com/docs/zh-CN/token-plan](https://platform.xiaomimimo.com/docs/zh-CN/token-plan)
-- Model list: [https://platform.xiaomimimo.com/docs/zh-CN/api-reference/models](https://platform.xiaomimimo.com/docs/zh-CN/api-reference/models)
-- Error codes: [https://platform.xiaomimimo.com/docs/zh-CN/api-reference/error-codes](https://platform.xiaomimimo.com/docs/zh-CN/api-reference/error-codes)
-- MiMo V2.5 price update / model announcement: [https://platform.xiaomimimo.com/docs/zh-CN/news/v2.5-price-update](https://platform.xiaomimimo.com/docs/zh-CN/news/v2.5-price-update)
-- Reference project: [Mintneko/mimo-proxy](https://github.com/Mintneko/mimo-proxy)
+- 小米 MiMo 文档：[https://platform.xiaomimimo.com/docs](https://platform.xiaomimimo.com/docs)
+- 回传 `reasoning_content` 通知：[https://platform.xiaomimimo.com/docs/zh-CN/usage-guide/passing-back-reasoning_content](https://platform.xiaomimimo.com/docs/zh-CN/usage-guide/passing-back-reasoning_content)
+- Claude Code 配置：[https://platform.xiaomimimo.com/docs/zh-CN/development-tools/claude-code](https://platform.xiaomimimo.com/docs/zh-CN/development-tools/claude-code)
+- Token Plan：[https://platform.xiaomimimo.com/docs/zh-CN/token-plan](https://platform.xiaomimimo.com/docs/zh-CN/token-plan)
+- 模型列表：[https://platform.xiaomimimo.com/docs/zh-CN/api-reference/models](https://platform.xiaomimimo.com/docs/zh-CN/api-reference/models)
+- 错误码：[https://platform.xiaomimimo.com/docs/zh-CN/api-reference/error-codes](https://platform.xiaomimimo.com/docs/zh-CN/api-reference/error-codes)
+- MiMo V2.5 调价 / 模型公告：[https://platform.xiaomimimo.com/docs/zh-CN/news/v2.5-price-update](https://platform.xiaomimimo.com/docs/zh-CN/news/v2.5-price-update)
+- 参考项目：[Mintneko/mimo-proxy](https://github.com/Mintneko/mimo-proxy)
 
-## Supported Clients
+## 支持哪些客户端
 
-Works best with Claude Code because the proxy includes Claude Code-specific compatibility shims.
+Claude Code 支持最好，因为本项目专门补了 Claude Code 需要的兼容接口。
 
-Other clients are supported when they can configure an Anthropic-compatible provider:
+其他客户端只要能配置 Anthropic 兼容提供商，也可以使用：
 
-- Anthropic-compatible base URL: `http://127.0.0.1:8899/anthropic`
-- API key / auth token: your Xiaomi MiMo key
-- Model name: for example `mimo-v2.5-pro`
+- Anthropic 兼容 Base URL：`http://127.0.0.1:8899/anthropic`
+- API Key：你的小米 MiMo API Key
+- 模型名：例如 `mimo-v2.5-pro`
 
-For Trae-like tools, choose Anthropic as the provider if custom Anthropic base URLs are supported, then set the base URL to the local proxy. If the tool only supports custom OpenAI-compatible providers, this proxy cannot be used directly yet.
+Trae 这类工具如果支持自定义 Anthropic Base URL，可以选择 Anthropic / Custom Anthropic Provider，然后把 Base URL 指向本地代理。如果工具只支持自定义 OpenAI-compatible Provider，本代理当前还不能直接使用。
 
-## OpenAI-Compatible API
+## OpenAI 兼容接口
 
-Not supported yet.
+当前不支持。
 
-This proxy currently implements Xiaomi MiMo's Anthropic-compatible message flow. It does not expose OpenAI-compatible endpoints such as:
+本代理现在实现的是小米 MiMo 的 Anthropic 兼容消息协议，不提供 OpenAI 兼容 endpoint，例如：
 
 - `/v1/chat/completions`
 - `/v1/responses`
-- `/v1/models` in OpenAI response format
+- OpenAI 返回格式的 `/v1/models`
 
-Adding OpenAI-compatible support would require a protocol adapter from OpenAI chat / responses requests to Anthropic messages, plus response translation back to OpenAI format. That can be added as a future feature, but it is intentionally out of scope for the current Claude Code-focused release.
+要支持 OpenAI-compatible 客户端，需要额外做一层协议转换：把 OpenAI chat / responses 请求转成 Anthropic messages，再把响应转回 OpenAI 格式。这个可以作为后续功能加，但当前版本先聚焦 Claude Code 和 Anthropic 兼容客户端。
 
-## Model And Multimodal Notes
+## 模型和多模态注意事项
 
-Check Xiaomi's official model documentation before relying on a model capability. As of the current MiMo V2.5 docs:
+请以小米官方模型文档为准。按当前 MiMo V2.5 文档整理：
 
-| Model | Text / code | Image input | Notes |
+| 模型 | 文本 / 代码 | 图片输入 | 说明 |
 | --- | --- | --- | --- |
-| `mimo-v2.5-pro` | Yes | No / not recommended | Strong coding and reasoning model. Use text-only in Claude Code. |
-| `mimo-v2.5` | Yes | Yes | General model with image understanding support. |
-| `mimo-v2-omni` | Yes | Yes | Omni / multimodal model. |
-| `mimo-v2-flash` | Yes | No / not recommended | Fast text model. |
+| `mimo-v2.5-pro` | 支持 | 不支持 / 不建议 | 适合代码和推理，Claude Code 中建议纯文本使用 |
+| `mimo-v2.5` | 支持 | 支持 | 通用模型，支持图片理解 |
+| `mimo-v2-omni` | 支持 | 支持 | Omni / 多模态模型 |
+| `mimo-v2-flash` | 支持 | 不支持 / 不建议 | 快速文本模型 |
 
-If a non-multimodal model receives image blocks, Xiaomi may return request errors. In Claude Code, the practical recovery path is:
+如果不支持多模态的模型收到了图片 block，小米接口仍可能报错。Claude Code 里的处理办法：
 
-1. Run `/compact` to summarize and reduce the current context.
-2. Tell Claude Code explicitly: `当前模型不支持图片，请不要再传图片，只保留文字描述。`
-3. Send text-only prompts afterward.
+1. 执行 `/compact`，让 Claude Code 压缩当前上下文。
+2. 明确告诉 Claude Code：`当前模型不支持图片，请不要再传图片，只保留文字描述。`
+3. 后续只发送文字，不要再粘贴图片或让它复用图片上下文。
 
-This proxy does not silently remove user images by default because that can change the request semantics. It is safer to compact the session and make the agent stop sending image content.
+代理默认不会偷偷删除用户图片，因为这会改变请求语义。更稳妥的方式是压缩会话并让客户端停止传图片。
 
-## Quick Start
+## 快速开始
 
-Download the release folder for your platform:
+根据系统选择 release 目录：
 
-| Platform | Folder |
+| 系统 | 目录 |
 | --- | --- |
 | Apple Silicon Mac | `release/mimo-proxy-mac-arm64` |
 | Intel Mac | `release/mimo-proxy-mac-x64` |
-| Windows 64-bit | `release/mimo-proxy-win-x64` |
+| Windows 64 位 | `release/mimo-proxy-win-x64` |
 
-Run:
+启动：
 
 ```bash
 # macOS
@@ -121,7 +121,7 @@ Run:
 start-windows.bat
 ```
 
-Keep the proxy window open. A healthy launch looks like:
+代理窗口不要关闭。启动成功时会看到：
 
 ```text
 [mimo-proxy] listening on http://127.0.0.1:8899
@@ -129,15 +129,15 @@ Keep the proxy window open. A healthy launch looks like:
 [mimo-proxy] Claude Code ANTHROPIC_BASE_URL=http://127.0.0.1:8899/anthropic
 ```
 
-Health check:
+健康检查：
 
 ```text
 http://127.0.0.1:8899/health
 ```
 
-## Claude Code Configuration
+## Claude Code 配置
 
-Edit `~/.claude/settings.json`:
+编辑 `~/.claude/settings.json`：
 
 ```json
 {
@@ -152,26 +152,26 @@ Edit `~/.claude/settings.json`:
 }
 ```
 
-Restart Claude Code after editing the file.
+保存后重启 Claude Code。
 
-For 1M context display in Claude Code, Xiaomi documents the `[1m]` suffix format such as `mimo-v2.5-pro[1m]`. This proxy accepts both `mimo-v2.5-pro` and `mimo-v2.5-pro[1m]`, and strips the suffix before forwarding to Xiaomi. If your Claude Code version duplicates the suffix, for example `mimo-v2.5-pro[1m][1m]`, the proxy normalizes it too.
+小米文档里提到的 1M 上下文模型后缀是 `[1m]`，例如 `mimo-v2.5-pro[1m]`。本代理同时接受 `mimo-v2.5-pro` 和 `mimo-v2.5-pro[1m]`，转发给小米前会自动剥离后缀。如果你的 Claude Code 版本把后缀叠成 `mimo-v2.5-pro[1m][1m]`，代理也会兜底处理。
 
-## Other Client Configuration
+## 其他客户端配置
 
-Use these values when a client supports custom Anthropic-compatible providers:
+当客户端支持自定义 Anthropic 兼容服务时，填：
 
-| Field | Value |
+| 字段 | 值 |
 | --- | --- |
-| Provider | Anthropic-compatible / custom Anthropic |
+| Provider | Anthropic-compatible / Custom Anthropic |
 | Base URL | `http://127.0.0.1:8899/anthropic` |
-| API key | Your Xiaomi MiMo API key |
-| Model | `mimo-v2.5-pro` or another supported MiMo model |
+| API Key | 你的小米 MiMo API Key |
+| Model | `mimo-v2.5-pro` 或其他支持的 MiMo 模型 |
 
-If the client sends Anthropic-style tool-use history, the reasoning-content fix still applies. If the client uses OpenAI-compatible chat / responses format, this proxy will not adapt that protocol automatically.
+如果客户端发送的是 Anthropic 风格的工具调用历史，本代理的 reasoning-content 修复仍然有效。如果客户端发送 OpenAI-compatible chat / responses 格式，本代理不会自动做协议转换。
 
-## Configuration
+## 配置文件
 
-`mimo-proxy.config.json`:
+`mimo-proxy.config.json`：
 
 ```json
 {
@@ -184,7 +184,7 @@ If the client sends Anthropic-style tool-use history, the reasoning-content fix 
 }
 ```
 
-By default, the proxy uses Xiaomi Token Plan. For pay-as-you-go API usage, change `upstream`:
+默认使用小米 Token Plan。若要使用按量计费 API，把 `upstream` 改成：
 
 ```json
 {
@@ -192,7 +192,7 @@ By default, the proxy uses Xiaomi Token Plan. For pay-as-you-go API usage, chang
 }
 ```
 
-## Build From Source
+## 从源码构建
 
 ```bash
 npm install
@@ -200,55 +200,31 @@ npm run check
 npm run package:all
 ```
 
-Release folders are generated under `release/`.
+产物会生成在 `release/` 目录下。
 
-## CLI
+## 常见问题
 
-```bash
-node src/mimo-proxy-service.cjs \
-  --port 8899 \
-  --upstream https://token-plan-cn.xiaomimimo.com/anthropic
-```
+### 仍然出现 `400 Param Incorrect`
 
-Options:
-
-- `--host`
-- `--port`
-- `--upstream`
-- `--api-key`
-- `--config`
-- `--self-test`
-
-Environment variables:
-
-- `MIMO_PROXY_HOST`
-- `MIMO_PROXY_PORT`
-- `MIMO_PROXY_UPSTREAM`
-- `MIMO_API_KEY`
-
-## Troubleshooting
-
-### `400 Param Incorrect`
-
-Make sure your client is actually using the proxy base URL:
+确认客户端实际使用的是：
 
 ```text
 http://127.0.0.1:8899/anthropic
 ```
 
-For very old sessions, the proxy may not have cached reasoning blocks that were produced before it started. Start a new chat or compact the current session.
+如果是很长的旧会话，代理可能没有缓存到启动前生成的 reasoning 内容。可以新开会话，或先 `/compact`。
 
-### `selected model may not exist`
+### 提示 `selected model may not exist`
 
-Claude Code may call `/v1/messages/count_tokens` before sending the actual message. This proxy handles that locally. If you still see the error, restart the proxy and Claude Code, then check the proxy log.
+Claude Code 可能会先调 `/v1/messages/count_tokens`。本代理已经本地兼容这个接口。如果仍然看到错误，重启代理和 Claude Code，然后看代理窗口日志。
 
-### Image / multimodal errors
+### 图片 / 多模态报错
 
-Do not send image content to text-only MiMo models such as `mimo-v2.5-pro`. In Claude Code, run `/compact`, then tell it to stop sending images and continue with text-only context.
+不要把图片传给 `mimo-v2.5-pro` 这类文本模型。Claude Code 中先 `/compact`，再告诉它不要继续传图片。
 
-### Port already in use
+### 端口被占用
 
-Change the proxy port in `mimo-proxy.config.json`, then update the client base URL.
+修改 `mimo-proxy.config.json` 的 `port`，同时修改客户端的 Base URL。
 
 ## License
 

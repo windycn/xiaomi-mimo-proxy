@@ -109,7 +109,7 @@ function copyReleaseFiles(outDir, target) {
     path.join(outDir, "mimo-proxy.config.json"),
   );
   fs.copyFileSync(path.join(root, "README.md"), path.join(outDir, "README.md"));
-  fs.copyFileSync(path.join(root, "README.zh-CN.md"), path.join(outDir, "README.zh-CN.md"));
+  fs.copyFileSync(path.join(root, "README.en.md"), path.join(outDir, "README.en.md"));
   fs.copyFileSync(path.join(root, "USAGE.zh-CN.md"), path.join(outDir, "USAGE.zh-CN.md"));
   fs.copyFileSync(path.join(root, "LICENSE"), path.join(outDir, "LICENSE"));
   fs.copyFileSync(
