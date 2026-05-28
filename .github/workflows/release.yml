@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check
+        run: npm run check
+
+      - name: Build packaged apps
+        run: npm run package:all
+
+      - name: Archive release assets
+        run: |
+          mkdir -p release-archives
+          cd release
+          zip -r ../release-archives/mimo-proxy-mac-arm64.zip mimo-proxy-mac-arm64
+          zip -r ../release-archives/mimo-proxy-mac-x64.zip mimo-proxy-mac-x64
+          zip -r ../release-archives/mimo-proxy-win-x64.zip mimo-proxy-win-x64
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-archives/*.zip
+          generate_release_notes: true

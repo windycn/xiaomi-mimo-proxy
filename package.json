@@ -1,0 +1,40 @@
+{
+  "name": "xiaomi-mimo-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Anthropic-compatible Xiaomi MiMo proxy for Claude Code and coding agents.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/windycn/xiaomi-mimo-proxy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/windycn/xiaomi-mimo-proxy/issues"
+  },
+  "homepage": "https://github.com/windycn/xiaomi-mimo-proxy#readme",
+  "keywords": [
+    "xiaomi-mimo",
+    "mimo",
+    "claude-code",
+    "anthropic-api",
+    "anthropic-proxy",
+    "anthropic-compatible",
+    "ai-coding",
+    "coding-agent",
+    "reasoning-content",
+    "token-plan"
+  ],
+  "bin": {
+    "mimo-proxy": "src/mimo-proxy-service.cjs"
+  },
+  "scripts": {
+    "start": "node src/mimo-proxy-service.cjs",
+    "check": "node --check src/mimo-proxy-service.cjs && node --check build/package.cjs && node src/mimo-proxy-service.cjs --self-test",
+    "package:mac": "node build/package.cjs mac",
+    "package:win": "node build/package.cjs win",
+    "package:all": "node build/package.cjs all"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.20.0"
+  }
+}
