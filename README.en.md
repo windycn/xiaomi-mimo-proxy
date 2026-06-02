@@ -33,6 +33,7 @@ It caches MiMo thinking blocks from responses and restores them into later reque
 - Converts `Authorization: Bearer ...` to Xiaomi's `api-key` header.
 - Supports Token Plan endpoint by default.
 - Provides local Claude Code compatibility for `/v1/models`, `/v1/models/{id}`, and `/v1/messages/count_tokens`.
+- Moves Claude Code's message-level `role: "system"` entries to the top-level `system` field automatically.
 - Normalizes Claude Code 1M aliases such as `mimo-v2.5-pro[1m]` and repeated suffixes like `mimo-v2.5-pro[1m][1m]` before forwarding upstream.
 - Runs as a single executable on macOS and Windows.
 - Has no runtime npm dependencies when using the packaged release.
@@ -235,6 +236,10 @@ For very old sessions, the proxy may not have cached reasoning blocks that were 
 ### `selected model may not exist`
 
 Claude Code may call `/v1/messages/count_tokens` before sending the actual message. This proxy handles that locally. If you still see the error, restart the proxy and Claude Code, then check the proxy log.
+
+### Claude Code sends message-level `role: "system"` and gets 400
+
+Since `v0.1.2`, the proxy scans the `messages` array and moves unsupported message-level `role: "system"` entries to the top-level Anthropic `system` field automatically. Users do not need to set `CLAUDE_CODE_SIMPLE=1` manually.
 
 ### `502 Bad Gateway` or `terminated` in proxy logs
 

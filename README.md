@@ -33,6 +33,7 @@ Claude Code / Anthropic 兼容客户端 -> 本地 MiMo Proxy -> 小米 MiMo API
 - 自动把 `Authorization: Bearer ...` 转成小米接口需要的 `api-key`。
 - 默认使用 Token Plan 上游地址。
 - 本地兼容 Claude Code 会调用的 `/v1/models`、`/v1/models/{id}`、`/v1/messages/count_tokens`。
+- 自动把 Claude Code 新版插入到消息序列里的 `role: "system"` 迁移到顶层 `system` 字段。
 - 支持 Claude Code 的 1M 模型别名，例如 `mimo-v2.5-pro[1m]`，也能处理重复后缀 `mimo-v2.5-pro[1m][1m]`。
 - macOS / Windows 单文件可执行，一键启动。
 - 使用打包产物时不需要安装 npm 运行时依赖。
@@ -211,6 +212,10 @@ http://127.0.0.1:8899/anthropic
 ### 提示 `selected model may not exist`
 
 Claude Code 可能会先调 `/v1/messages/count_tokens`。本代理已经本地兼容这个接口。如果仍然看到错误，重启代理和 Claude Code，然后看代理窗口日志。
+
+### Claude Code 新版插入 `role: "system"` 后报 400
+
+`v0.1.2` 起代理会自动扫描 `messages` 序列，把不被部分 Anthropic 兼容接口接受的 `role: "system"` 消息迁移到顶层 `system` 字段。用户不需要额外配置 `CLAUDE_CODE_SIMPLE=1`。
 
 ### `502 Bad Gateway` 或日志里出现 `terminated`
 

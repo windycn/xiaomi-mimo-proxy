@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 
 const DEFAULT_CONFIG = {
   host: "127.0.0.1",
@@ -378,6 +378,75 @@ function toolResultText(block) {
     value = stableStringify(raw);
   }
   return `[Tool result for ${block.tool_use_id || "unknown"}]\n${value}`;
+}
+
+function contentToPlainText(content) {
+  if (typeof content === "string") {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((item) => {
+        if (typeof item === "string") {
+          return item;
+        }
+        if (item && item.type === "text") {
+          return item.text || "";
+        }
+        return item === undefined ? "" : stableStringify(item);
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (content && content.type === "text") {
+    return content.text || "";
+  }
+  return content === undefined || content === null ? "" : stableStringify(content);
+}
+
+function appendSystemContent(existingSystem, systemContents) {
+  const incomingText = systemContents
+    .map(contentToPlainText)
+    .filter(Boolean)
+    .join("\n\n");
+  if (!incomingText) {
+    return existingSystem;
+  }
+  if (existingSystem === undefined || existingSystem === null || existingSystem === "") {
+    return incomingText;
+  }
+  if (typeof existingSystem === "string") {
+    return `${existingSystem}\n\n${incomingText}`;
+  }
+  if (Array.isArray(existingSystem)) {
+    return [...existingSystem, { type: "text", text: incomingText }];
+  }
+  const existingText = contentToPlainText(existingSystem);
+  return existingText ? `${existingText}\n\n${incomingText}` : incomingText;
+}
+
+function normalizeSystemRoleMessages(body) {
+  if (!body || !Array.isArray(body.messages)) {
+    return { movedSystemMessages: 0 };
+  }
+
+  const systemContents = [];
+  const messages = [];
+  for (const message of body.messages) {
+    if (message && String(message.role || "").toLowerCase() === "system") {
+      systemContents.push(message.content);
+      continue;
+    }
+    messages.push(message);
+  }
+
+  if (systemContents.length === 0) {
+    return { movedSystemMessages: 0 };
+  }
+
+  body.messages = messages;
+  body.system = appendSystemContent(body.system, systemContents);
+  return { movedSystemMessages: systemContents.length };
 }
 
 function injectThinkingIntoMessages(messages) {
@@ -923,6 +992,10 @@ async function proxyRequest(req, res) {
       clientModel = collapseClaudeContextSuffix(body.model);
       body.model = modelResult.model;
     }
+    const roleStats = normalizeSystemRoleMessages(body);
+    if (roleStats.movedSystemMessages) {
+      log(`moved ${roleStats.movedSystemMessages} system role message(s) to top-level system`);
+    }
     if (isCountTokensPath(req)) {
       countTokensResponse(res, body);
       return;
@@ -1009,6 +1082,27 @@ async function runSelfTest() {
   assert.equal(missingStats.convertedToolResults, 1);
   assert.equal(missingMessages[0].content[0].type, "text");
   assert.equal(missingMessages[1].content[0].type, "text");
+
+  const systemRoleBody = {
+    system: "base system",
+    messages: [
+      { role: "user", content: "hello" },
+      { role: "system", content: "adaptive thinking hint" },
+      { role: "assistant", content: "hi" },
+      { role: "system", content: [{ type: "text", text: "second system hint" }] },
+    ],
+  };
+  assert.deepEqual(normalizeSystemRoleMessages(systemRoleBody), { movedSystemMessages: 2 });
+  assert.deepEqual(systemRoleBody.messages.map((message) => message.role), ["user", "assistant"]);
+  assert.equal(systemRoleBody.system, "base system\n\nadaptive thinking hint\n\nsecond system hint");
+
+  const arraySystemBody = {
+    system: [{ type: "text", text: "base" }],
+    messages: [{ role: "system", content: "extra" }],
+  };
+  assert.deepEqual(normalizeSystemRoleMessages(arraySystemBody), { movedSystemMessages: 1 });
+  assert.equal(arraySystemBody.system.length, 2);
+  assert.deepEqual(arraySystemBody.system[1], { type: "text", text: "extra" });
 
   const headers = upstreamHeaders({
     headers: {
